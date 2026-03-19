@@ -4,13 +4,19 @@ An MCP (Model Context Protocol) server that lets AI assistants like Claude read,
 
 Built with [JXA](https://developer.apple.com/library/archive/releasenotes/InterapplicationCommunication/RN-JavaScriptForAutomation/) (JavaScript for Automation) to communicate with the Notes app directly.
 
+&nbsp;
+
 ## Requirements
 
 - macOS (Apple Notes is macOS-only)
 - Node.js 18+
 - An MCP-compatible client (e.g., [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Claude Desktop](https://claude.ai/download))
 
+&nbsp;
+
 ## Setup
+
+&nbsp;
 
 ### 1. Clone and build
 
@@ -21,7 +27,11 @@ npm install
 npm run build
 ```
 
+&nbsp;
+
 ### 2. Configure your MCP client
+
+&nbsp;
 
 #### Claude Code
 
@@ -39,6 +49,8 @@ Add to your `~/.mcp.json`:
 ```
 
 Then restart Claude Code.
+
+&nbsp;
 
 #### Claude Desktop
 
@@ -59,9 +71,13 @@ Then restart Claude Desktop.
 
 > **Note:** Replace `/path/to/applenotesmcp` with the actual path where you cloned the repo.
 
+&nbsp;
+
 ### 3. Grant permissions
 
 The first time a tool runs, macOS will prompt you to allow your terminal (or Claude Desktop) to control the Notes app. Click **OK** to grant access.
+
+&nbsp;
 
 ## Available Tools
 
@@ -76,15 +92,23 @@ The first time a tool runs, macOS will prompt you to allow your terminal (or Cla
 | `update_note` | Update the body content of an existing note |
 | `delete_note` | Delete a note by title (moves to Recently Deleted) |
 
+&nbsp;
+
 ## Usage Examples
 
 Once connected, just ask Claude naturally:
 
 - "List all my notes folders"
+
 - "Show me my recent notes"
+
 - "Find notes about project ideas"
+
 - "Create a note called 'Meeting Notes' with today's action items"
+
 - "Update my grocery list note"
+
+&nbsp;
 
 ## License
 
