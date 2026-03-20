@@ -113,3 +113,5 @@ Once connected, just ask Claude naturally:
 ## License
 
 ISC
+
+Learn building with AI from here - https://www.theaidesignacademy.com/
