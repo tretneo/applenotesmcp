@@ -4,6 +4,7 @@ export interface NoteFolder {
   id: string;
   name: string;
   account: string;
+  smart: boolean;
 }
 
 export interface NoteSummary {
@@ -28,10 +29,24 @@ export async function listFolders(): Promise<NoteFolder[]> {
       const acctName = account.name();
       const flds = account.folders();
       for (const f of flds) {
+        const fid = f.id();
+        // Notes' scripting dictionary exposes no "is smart folder" flag, so we
+        // infer it from behaviour: a Smart Folder *shows* notes whose real
+        // container is a different (regular) folder, whereas a regular folder
+        // contains notes whose container is itself. Empty folders cannot be
+        // classified this way and are reported as smart: false.
+        let smart = false;
+        try {
+          const fnotes = f.notes();
+          if (fnotes.length > 0 && fnotes[0].container().id() !== fid) {
+            smart = true;
+          }
+        } catch (e) { /* fall back to smart: false */ }
         folders.push({
-          id: f.id(),
+          id: fid,
           name: f.name(),
-          account: acctName
+          account: acctName,
+          smart: smart
         });
       }
     }
@@ -53,11 +68,18 @@ export async function listNotes(
     const app = Application('Notes');
     ${folderFilter}
     const notes = [];
-    const count = Math.min(allNotes.length, ${limit});
-    for (let i = 0; i < count; i++) {
+    const seen = {};
+    // app.notes() enumerates notes across every container, including Smart
+    // Folders, so a note that also lives in a Smart Folder is returned more
+    // than once. Dedupe by note id and apply the limit to unique notes.
+    const total = allNotes.length;
+    for (let i = 0; i < total && notes.length < ${limit}; i++) {
       const n = allNotes[i];
+      const id = n.id();
+      if (seen[id]) continue;
+      seen[id] = true;
       notes.push({
-        id: n.id(),
+        id: id,
         name: n.name(),
         folder: n.container().name(),
         creationDate: n.creationDate().toISOString(),
@@ -143,13 +165,17 @@ export async function searchNotes(query: string): Promise<NoteSummary[]> {
     const allNotes = app.notes();
     const query = ${JSON.stringify(query.toLowerCase())};
     const matches = [];
+    const seen = {};
     for (const n of allNotes) {
+      const id = n.id();
+      if (seen[id]) continue; // skip notes surfaced again via a Smart Folder
+      seen[id] = true;
       const name = n.name().toLowerCase();
       let plaintext = '';
       try { plaintext = n.plaintext().toLowerCase(); } catch(e) {}
       if (name.includes(query) || plaintext.includes(query)) {
         matches.push({
-          id: n.id(),
+          id: id,
           name: n.name(),
           folder: n.container().name(),
           creationDate: n.creationDate().toISOString(),
@@ -165,8 +191,16 @@ export async function searchNotes(query: string): Promise<NoteSummary[]> {
 
 export async function updateNote(
   noteName: string,
-  newBody: string
+  newBody: string,
+  newTitle?: string
 ): Promise<NoteSummary> {
+  // Apple Notes derives a note's title from the first line of its body, so
+  // simply replacing the whole body renames the note to whatever the new
+  // first line is. To keep the note's identity stable, we re-prepend the
+  // title as an <h1> (the same convention createNote uses). By default we
+  // preserve the note's existing title; pass newTitle to rename it on purpose.
+  const titleExpr =
+    newTitle !== undefined ? JSON.stringify(newTitle) : "n.name()";
   const result = await runJXA(`
     const app = Application('Notes');
     const allNotes = app.notes.whose({name: ${JSON.stringify(noteName)}})();
@@ -174,7 +208,13 @@ export async function updateNote(
       throw new Error('Note not found: ' + ${JSON.stringify(noteName)});
     }
     const n = allNotes[0];
-    n.body = ${JSON.stringify(newBody)};
+    const title = ${titleExpr};
+    const escapedTitle = String(title)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+    n.body = "<h1>" + escapedTitle + "</h1><br>" + ${JSON.stringify(newBody)};
     JSON.stringify({
       id: n.id(),
       name: n.name(),

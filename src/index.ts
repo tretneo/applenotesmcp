@@ -23,8 +23,11 @@ const server = new McpServer({
 server.tool("list_folders", "List all folders in Apple Notes", {}, async () => {
   try {
     const folders = await listFolders();
+    const text = folders
+      .map((f) => (f.smart ? `${f.name} (Smart Folder)` : f.name))
+      .join("\n");
     return {
-      content: [{ type: "text", text: JSON.stringify(folders, null, 2) }],
+      content: [{ type: "text", text }],
     };
   } catch (error: any) {
     return { content: [{ type: "text", text: `Error: ${error.message}` }], isError: true };
@@ -132,14 +135,18 @@ server.tool(
 // Update a note
 server.tool(
   "update_note",
-  "Update the body content of an existing note",
+  "Update the body content of an existing note. The note's title is preserved by default (so the note is not renamed); pass `title` to rename it on purpose.",
   {
-    name: z.string().describe("The name/title of the note to update"),
-    body: z.string().describe("The new body content (HTML supported)"),
+    name: z.string().describe("The current name/title of the note to update"),
+    body: z.string().describe("The new body content below the title (HTML supported)"),
+    title: z
+      .string()
+      .optional()
+      .describe("Optional new title. If omitted, the note's existing title is kept."),
   },
-  async ({ name, body }) => {
+  async ({ name, body, title }) => {
     try {
-      const note = await updateNote(name, body);
+      const note = await updateNote(name, body, title);
       return {
         content: [{ type: "text", text: JSON.stringify(note, null, 2) }],
       };
